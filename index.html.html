@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Kamera absen NEXUS HR</title>
+<style>
+:root{color-scheme:light dark;--ac:#185FA5;--ink:light-dark(#0F172A,#E2E8F0);--mu:light-dark(#5B6B80,#94A3B8);--bd:light-dark(#E5E8EE,#1E293B);--sf:light-dark(#fff,#111A2E);--sf2:light-dark(#F4F6F9,#0F172A);--bg:light-dark(#F6F7F9,#0B1220);--gd:light-dark(#15803D,#4ADE80);--bad:light-dark(#B91C1C,#F87171)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:grid;place-items:center;padding:12px}
+.k{width:min(440px,100%);background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.at{display:flex;align-items:center;gap:10px}.lg{width:30px;height:30px;border-radius:8px;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px}
+.ly{position:relative;aspect-ratio:3/4;background:#0B1220;border-radius:12px;overflow:hidden}
+video,#hasil{width:100%;height:100%;object-fit:cover;display:block}video{transform:scaleX(-1)}
+.pd{position:absolute;left:50%;top:42%;width:58%;height:60%;transform:translate(-50%,-50%);border:3px dashed rgba(255,255,255,.75);border-radius:50%;pointer-events:none}
+.ps{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#E2E8F0;font-size:14px}
+.lok{display:flex;gap:8px;font-size:13px;color:var(--mu);background:var(--sf2);border-radius:10px;padding:8px 10px}
+.tt{width:9px;height:9px;border-radius:50%;background:var(--mu);flex:none;margin-top:5px}.lok.ok{color:var(--ink)}.lok.ok .tt{background:var(--gd)}.lok.jauh{color:var(--bad)}.lok.jauh .tt{background:var(--bad)}
+.ak{display:flex;gap:8px}.btn{flex:1;border:0;border-radius:9px;min-height:48px;font:600 16px inherit;font-family:inherit;cursor:pointer;background:var(--ac);color:#fff}.btn.g{background:var(--sf);color:var(--ink);border:1px solid var(--bd)}.btn:disabled{opacity:.6}
+.err{color:var(--bad);font-size:13px;font-weight:600;min-height:0}.mu{color:var(--mu);font-size:12px;text-align:center}
+.ok2{background:light-dark(#DCFCE7,#123222);color:var(--gd);border-radius:12px;padding:16px;text-align:center;font-weight:600}
+@media(max-width:520px){body{padding:0;place-items:stretch}.k{border-radius:0;border:0;min-height:100vh}.ly{aspect-ratio:auto;height:58vh}}
+</style>
+</head>
+<body>
+<main class="k">
+  <div class="at"><span class="lg">NX</span><div style="flex:1"><b id="judul">Absen</b><div class="mu" style="text-align:left" id="nama"></div></div></div>
+  <div class="ly"><video id="v" autoplay playsinline muted></video><img id="hasil" alt="Hasil foto selfie" hidden><div class="pd" id="pd"></div><div class="ps" id="ps" hidden></div></div>
+  <div class="lok" id="lok"><span class="tt"></span><span id="lokT">Mencari lokasi...</span></div>
+  <div class="err" id="err" role="alert"></div>
+  <div class="ak" id="a1"><button class="btn" id="ambil">Ambil foto</button></div>
+  <div class="ak" id="a2" hidden><button class="btn g" id="ulang">Ulangi</button><button class="btn" id="kirim">Kirim foto</button></div>
+  <div class="ak" id="a3" hidden><button class="btn" id="coba">Coba lagi</button></div>
+  <div class="ok2" id="selesai" hidden>Foto terkirim. Kembali ke NEXUS HR dan tekan <b>Kirim absen</b>.<div style="font-weight:400;font-size:13px;margin-top:6px">Jendela ini boleh ditutup.</div></div>
+  <div class="mu">Hanya foto langsung dari kamera perangkat ini. Tidak bisa mengunggah foto.</div>
+</main>
+<script>
+// Halaman kamera NEXUS HR. Dibuka dari aplikasi dengan token sekali pakai di bagian # alamat (tidak terkirim ke server mana pun).
+// Halaman ini tidak menyimpan apa pun; foto dikirim langsung ke Google Apps Script milik perusahaan.
+(() => {
+  const $ = s => document.querySelector(s);
+  const p = new URLSearchParams(location.hash.slice(1));
+  const T = p.get('t') || '', J = p.get('j') === 'pulang' ? 'pulang' : 'masuk', U = p.get('u') || '', N = p.get('n') || '';
+  let K = null; try { K = JSON.parse(p.get('k') || 'null'); } catch (e) {}
+  history.replaceState(null, '', location.pathname); // token tidak tertinggal di riwayat browser
+  const VIRTUAL = /virtual|obs|manycam|snap ?camera|xsplit|droidcam|iriun|epoccam|camo\b|e2esoft|splitcam|vcam|youcam|broadcast|mmhmm|chromacam|webcamoid|fake|dummy/i;
+  let stream = null, pos = null, foto = null, label = '';
+  $('#judul').textContent = J === 'masuk' ? 'Absen masuk' : 'Absen pulang'; $('#nama').textContent = N;
+  if (!T || !/^https:\/\/script\.google\.com\/|^http:\/\/127\.0\.0\.1:/.test(U)) { gagal('Tautan kamera tidak lengkap. Buka halaman ini dari tombol Absen di NEXUS HR.'); $('#a3').hidden = true; return; }
+  const jarak = (a, b, c, d) => { const R = 6371000, r = x => x * Math.PI / 180, h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const tj = m => m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m) + ' m';
+  function info(x) { if (!x) return { t: 'Mencari lokasi...', ok: null, j: null }; const c = x.coords; let t = c.latitude.toFixed(6) + ', ' + c.longitude.toFixed(6) + ' · akurasi ±' + Math.round(c.accuracy) + ' m', ok = true, j = null; if (K && isFinite(K.lat)) { j = jarak(c.latitude, c.longitude, K.lat, K.lng); ok = j <= K.radius; t += ' · ' + tj(j) + ' dari kantor ' + K.cabang; } return { t, ok, j }; }
+  function setLok() { const i = info(pos); $('#lokT').textContent = i.t; $('#lok').className = 'lok' + (i.ok === true ? ' ok' : i.ok === false ? ' jauh' : ''); }
+  if (navigator.geolocation) navigator.geolocation.watchPosition(x => { pos = x; setLok(); }, e => { if (!pos) { $('#lokT').textContent = e.code === 1 ? 'Akses lokasi ditolak. Izinkan lokasi untuk halaman ini.' : 'Lokasi belum terbaca.'; $('#lok').className = 'lok jauh'; } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  function gagal(t) { if (stream) { stream.getTracks().forEach(x => x.stop()); stream = null; } $('#v').hidden = true; $('#pd').hidden = true; $('#hasil').hidden = true; const s = $('#ps'); s.hidden = false; s.textContent = t; $('#a1').hidden = true; $('#a2').hidden = true; $('#a3').hidden = false; }
+  async function buka() {
+    $('#err').textContent = '';
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
+      const tr = stream.getVideoTracks()[0]; label = (tr && tr.label) || '';
+      if (!tr || VIRTUAL.test(label)) return gagal('Kamera virtual atau perangkat lunak pengganti kamera tidak diizinkan. Gunakan kamera asli HP atau laptop.');
+      $('#v').srcObject = stream; $('#v').hidden = false; $('#pd').hidden = false; $('#ps').hidden = true; $('#hasil').hidden = true; $('#a1').hidden = false; $('#a2').hidden = true; $('#a3').hidden = true;
+    } catch (e) {
+      gagal({ NotAllowedError: 'Izin kamera ditolak. Ketuk ikon gembok di samping alamat, izinkan Kamera, lalu tekan Coba lagi.', NotFoundError: 'Kamera tidak ditemukan di perangkat ini.', NotReadableError: 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu Coba lagi.' }[e && e.name] || 'Kamera tidak bisa dibuka. Tekan Coba lagi.');
+    }
+  }
+  function segar() { return new Promise((ok, no) => { if (pos && Date.now() - pos.timestamp < 30000) return ok(pos); navigator.geolocation.getCurrentPosition(x => { pos = x; setLok(); ok(x); }, e => no(new Error(e.code === 1 ? 'Akses lokasi ditolak. Izinkan lokasi untuk halaman ini.' : 'Lokasi belum terbaca. Tunggu sebentar lalu ambil foto lagi.')), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); }); }
+  function cap(v, x) {
+    const W = 480, H = 640, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const sk = Math.max(W / v.videoWidth, H / v.videoHeight), w = v.videoWidth * sk, h = v.videoHeight * sk;
+    g.save(); g.translate(W, 0); g.scale(-1, 1); g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); g.restore();
+    const i = info(x), t = new Date();
+    const L = [(J === 'masuk' ? 'ABSEN MASUK' : 'ABSEN PULANG') + ' · ' + N, t.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' + t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB', x.coords.latitude.toFixed(6) + ', ' + x.coords.longitude.toFixed(6) + ' (±' + Math.round(x.coords.accuracy) + ' m)', i.j !== null ? tj(i.j) + ' dari kantor ' + K.cabang : 'Kamera jendela terpisah'];
+    const tb = 22 * L.length + 18; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - tb, W, tb); g.fillStyle = '#fff'; g.textBaseline = 'top';
+    L.forEach((s, n) => { g.font = (n ? '500 15px ' : '700 16px ') + 'Inter, "Segoe UI", Roboto, Arial, sans-serif'; g.fillText(s, 12, H - tb + 9 + n * 22, W - 24); });
+    g.font = '700 13px Inter, Arial, sans-serif'; g.textAlign = 'right'; g.fillText('NEXUS HR', W - 10, 10);
+    let q = 0.72, src = c.toDataURL('image/jpeg', q); while (src.length > 95000 && q > 0.4) { q -= 0.08; src = c.toDataURL('image/jpeg', q); }
+    return src;
+  }
+  $('#ambil').onclick = async () => {
+    const v = $('#v'), b = $('#ambil'), tr = stream && stream.getVideoTracks()[0];
+    if (!tr || tr.readyState !== 'live' || !v.videoWidth) { $('#err').textContent = 'Kamera belum siap. Tunggu sebentar.'; return; }
+    b.disabled = true; b.textContent = 'Mengunci lokasi...'; $('#err').textContent = '';
+    try { const f = document.createElement('canvas'); f.width = v.videoWidth; f.height = v.videoHeight; f.getContext('2d').drawImage(v, 0, 0); const x = await segar(); foto = { src: cap(v, x), x };
+      $('#hasil').src = foto.src; $('#hasil').hidden = false; v.hidden = true; $('#pd').hidden = true; $('#a1').hidden = true; $('#a2').hidden = false; }
+    catch (e) { $('#err').textContent = e.message; } finally { b.disabled = false; b.textContent = 'Ambil foto'; }
+  };
+  $('#ulang').onclick = () => { foto = null; $('#hasil').hidden = true; $('#v').hidden = false; $('#pd').hidden = false; $('#a1').hidden = false; $('#a2').hidden = true; };
+  $('#coba').onclick = buka;
+  $('#kirim').onclick = async () => {
+    if (!foto) return; const b = $('#kirim'); b.disabled = true; b.textContent = 'Mengirim...'; $('#err').textContent = '';
+    const c = foto.x.coords, data = { aksi: 'fotoSelfie', token: T, foto: foto.src, lat: c.latitude, lng: c.longitude, akurasi: c.accuracy, kamera: label.slice(0, 80) };
+    try {
+      // Google Apps Script tidak mengizinkan membaca balasan lintas situs; aplikasi NEXUS HR yang memeriksa apakah foto sudah masuk.
+      await fetch(U, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) });
+      if (stream) { stream.getTracks().forEach(x => x.stop()); stream = null; }
+      try { if (window.opener) window.opener.postMessage({ nexusFoto: T }, '*'); } catch (e) {}
+      $('#a2').hidden = true; $('#selesai').hidden = false; setTimeout(() => { try { window.close(); } catch (e) {} }, 2500);
+    } catch (e) { $('#err').textContent = 'Gagal mengirim. Periksa internet lalu tekan Kirim foto lagi.'; b.disabled = false; b.textContent = 'Kirim foto'; }
+  };
+  ['dragover', 'drop', 'paste'].forEach(n => document.addEventListener(n, e => e.preventDefault()));
+  buka();
+})();
+</script>
+</body>
+</html>
